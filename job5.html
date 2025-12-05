@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <title>青禾电商 · 订单录入与销售看板</title>
+  <style>
+    body { font-family: Arial, sans-serif; }
+    .box { border:1px solid #ddd; padding:10px; margin:10px 0; }
+    .clock { font-size: 20px; font-weight: bold; color: #336699; }
+    label { display:inline-block; width:120px; }
+    table { border-collapse: collapse; width:100%; margin-top:10px; }
+    th, td { border:1px solid #ccc; padding:4px 8px; text-align:center; }
+  </style>
+</head>
+<body>
+
+<!-- ===================== 顶部标题 ===================== -->
+<script>
+	
+  document.write("<h1>青禾电商 · 运营后台 · 订单录入与销售看板</h1>");
+  document.write("<p>欢迎使用内部工具，实时查看订单与销售情况。</p>");
+
+  document.write("<div style='padding:12px; background:#eef9ff; border-left:5px solid #3aa0e6; margin:10px 0; font-size:15px;'>" +
+    "<strong>💡 温馨提示：本店当前可享受的优惠与加价政策如下：</strong>" +
+    "<ul style='margin:8px 0 0 20px; line-height:1.6;'>" +
+    "<li>🎉 VIP 客户享受 <strong>9 折优惠</strong></li>" +
+    "<li>⚡ 加急发货价格会 <strong>×1.1</strong></li>" +
+    "<li>⏰ 每小时前 10 分钟再享 <strong>8.5 折</strong></li>" +
+    "<li>🛍️ 普通客户购买数量>3件，通用折扣后再享 <strong>9 折</strong> </li>" +
+    "</ul>" +
+    "</div>");
+
+  var nowForBanner = new Date();            
+  var minuteForBanner = nowForBanner.getMinutes(); 
+
+  if (minuteForBanner >= 0 && minuteForBanner <= 9) {
+    document.write("<div style='padding:12px; background:#fffbe6; border-left:5px solid #f4d06f; margin:10px 0; font-size:15px;'>" +
+      "⏳ 当前为前 10 分钟！本单可额外享受 <strong>8.5 折</strong> 时段优惠！" +
+      "</div>");
+  } else {
+    document.write("<div style='padding:12px; background:#f5f5f5; border-left:5px solid #ccc; margin:10px 0; font-size:15px;'>" +
+      "🕒 小贴士：每个整点前 10 分钟享受 8.5 折优惠，请留意下单时间～" +
+      "</div>");
+  }
+</script>
+
+<div class="box">
+  <h2>当前系统时间</h2>
+  <div id="clock" class="clock"></div>
+</div>
+
+<div class="box">
+  <h2>新建订单</h2>
+
+  <form onsubmit="return validateForm();">
+    <p>
+      <label>客户名称：</label>
+      <input type="text" id="customerName" placeholder="请输入客户姓名">
+    </p>
+    <p>
+      <label>商品单价（¥）：</label>
+      <input type="text" id="priceInput" placeholder="例如：99.9">
+    </p>
+    <p>
+      <label>数量（件）：</label>
+      <input type="text" id="qtyInput" placeholder="例如：5">
+    </p>
+    <p>
+      <label>客户类型：</label>
+      <select id="customerType">
+        <option value="normal">普通客户</option>
+        <option value="vip">VIP 客户</option>
+      </select>
+    </p>
+    <p>
+      <label>加急发货：</label>
+      <input type="checkbox" id="urgentFlag"> 是
+    </p>
+    <p><button type="submit">添加订单</button></p>
+  </form>
+
+  <div id="orderResult" style="margin-top:10px; padding:10px; border-radius:4px;"></div>
+</div>
+
+<div class="box">
+  <h2>销售看板</h2>
+  <div id="dashboard" style="line-height:1.8;"></div>
+  <div id="orderTable"></div>
+</div>
+
+<script>
+	
+  function padZero(n) {
+    return n < 10 ? "0" + n : n;
+  }
+
+  function updateClock() {
+    var now = new Date();
+    var y = now.getFullYear();
+    var m = now.getMonth() + 1;
+    var d = now.getDate();
+    var hh = now.getHours();
+    var mm = now.getMinutes();
+    var ss = now.getSeconds();
+
+    var weekNames = ["日", "一", "二", "三", "四", "五", "六"];
+    var w = weekNames[now.getDay()];
+
+    var timeStr =
+      y + "年" + padZero(m) + "月" + padZero(d) +
+      "日 星期" + w + " " +
+      padZero(hh) + ":" + padZero(mm) + ":" + padZero(ss);
+
+    document.getElementById("clock").innerHTML = timeStr;
+  }
+
+  updateClock();              
+  setInterval(updateClock, 1000); 
+
+  var orders = [];
+
+  function validateForm() {
+	  
+    var nameStr = document.getElementById("customerName").value;
+    var priceStr = document.getElementById("priceInput").value;
+    var qtyStr = document.getElementById("qtyInput").value;
+    var typeStr = document.getElementById("customerType").value;
+    var urgentChecked = document.getElementById("urgentFlag").checked;
+
+    var valid = true;
+	
+    if (nameStr == null || nameStr.trim() === "") {
+      alert("客户名称不能为空！");
+      valid = false;
+    }
+
+    var price = parseFloat(priceStr);
+    if (isNaN(price) || price <= 0) {
+      alert("商品单价必须是大于 0 的数字！");
+      valid = false;
+    }
+
+    var qty = parseInt(qtyStr, 10);
+    if (isNaN(qty) || qty <= 0) {
+      alert("数量必须是大于 0 的整数！");
+      valid = false;
+    }
+
+    if (!valid) {
+      document.getElementById("orderResult").innerHTML =
+        "<p style='color:#e53935;'>订单录入失败，请检查输入内容！</p>";
+      return false;
+    }
+
+    processOrder(nameStr.trim(), price, qty, typeStr === "vip", urgentChecked);
+    return false;
+  }
+
+  function processOrder(customerName, price, quantity, isVip, isUrgent) {
+    var baseTotal = price * quantity;
+
+    var afterVip = isVip ? baseTotal * 0.9 : baseTotal;
+
+    var afterUrgent = isUrgent ? afterVip * 1.1 : afterVip;
+
+    var now = new Date();
+    var minute = now.getMinutes();
+
+    var hitTimeDiscount = false;
+    var finalTotal = afterUrgent;
+
+    if (minute >= 0 && minute <= 9) {
+      finalTotal *= 0.85;
+      hitTimeDiscount = true;
+    }
+
+    var hasExtraDiscount = false;
+    if (!isVip && quantity > 3) {
+      finalTotal *= 0.9;
+      hasExtraDiscount = true;
+    }
+
+    var isImportant = isVip && finalTotal > 1000;
+
+    var tipsHtml = "<ul style='margin:5px 0 0 20px; line-height:1.6;'>";
+    tipsHtml += isVip ? "<li>✅ VIP 9折已应用</li>" : "<li>❌ 普通客户无VIP优惠</li>";
+    tipsHtml += isUrgent ? "<li>⚠️ 加急 ×1.1 已应用</li>" : "<li>❌ 未加急，无加价</li>";
+    tipsHtml += hitTimeDiscount ? "<li>⏰ 命中前十分钟 ×0.85 已应用</li>" : "<li>❌ 无时段折扣</li>";
+    tipsHtml += hasExtraDiscount ? "<li>🎁 普通客户购>3件 ×0.9 已应用（专属优惠）</li>" : "";
+    tipsHtml += "</ul>";
+
+    document.getElementById("orderResult").innerHTML =
+      "<div style='background:#f0f9f0; border-left:4px solid #43a047; padding:10px;'>" +
+      "<h3 style='margin:0 0 10px 0; color:#2e7d32;'>订单录入成功：</h3>" +
+      "<p>客户名称：" + customerName + "</p>" +
+      "<p>基础金额：¥" + baseTotal.toFixed(2) + "（单价¥" + price.toFixed(2) + " × 数量" + quantity + "件）</p>" +
+      "<p>VIP后金额：¥" + afterVip.toFixed(2) + "</p>" +
+      "<p>加急后金额：¥" + afterUrgent.toFixed(2) + "</p>" +
+      "<p style='font-weight:bold; color:#2e7d32;'>最终金额：¥" + finalTotal.toFixed(2) + "</p>" +
+      "<p>订单类型：" + (isImportant ? "🔴 大额VIP订单" : "🟢 普通订单") + "</p>" +
+      "<div style='margin-top:8px; padding:8px; background:#e8f5e9; border-radius:3px;'>" +
+      "优惠详情：" + tipsHtml +
+      "</div>" +
+      "</div>";
+
+    orders.push({
+      name: customerName,
+      price: price,
+      qty: quantity,
+      baseTotal: baseTotal,
+      finalTotal: finalTotal,
+      isVip: isVip,
+      isUrgent: isUrgent,
+      hitTimeDiscount: hitTimeDiscount,
+      hasExtraDiscount: hasExtraDiscount
+    });
+
+    renderDashboard();
+  }
+
+
+  function renderDashboard() {
+    var count = orders.length;
+    var totalSales = 0;
+
+    for (var i = 0; i < orders.length; i++) {
+      totalSales += orders[i].finalTotal;
+    }
+
+    var avg = count > 0 ? totalSales / count : 0;
+
+    document.getElementById("dashboard").innerHTML =
+      "<p><strong>订单总数：</strong>" + count + " 笔</p>" +
+      "<p><strong>销售总额：</strong>¥" + totalSales.toFixed(2) + "</p>" +
+      "<p><strong>平均客单价：</strong>¥" + avg.toFixed(2) + "</p>";
+
+    if (count === 0) {
+      document.getElementById("orderTable").innerHTML = "<p style='margin-top:10px; color:#666;'>暂无订单数据，请先添加订单～</p>";
+      return;
+    }
+
+    var tableHtml = "<table><tr style='background:#f5f5f5;'>" +
+      "<th>客户名称</th>" +
+      "<th>单价</th>" +
+      "<th>数量</th>" +
+      "<th>基础金额</th>" +
+      "<th>最终金额</th>" +
+      "<th>是否VIP</th>" +
+      "<th>是否加急</th>" +
+      "<th>时段折扣</th>" +
+      "<th>专属折扣</th>" +
+      "</tr>";
+
+    for (var j = 0; j < orders.length; j++) {
+      var o = orders[j];
+      tableHtml += "<tr>" +
+        "<td>" + o.name + "</td>" +
+        "<td>" + o.price.toFixed(2) + "</td>" +
+        "<td>" + o.qty + "</td>" +
+        "<td>" + o.baseTotal.toFixed(2) + "</td>" +
+        "<td style='color:#e53935; font-weight:bold;'>" + o.finalTotal.toFixed(2) + "</td>" +
+        "<td>" + (o.isVip ? "是" : "否") + "</td>" +
+        "<td>" + (o.isUrgent ? "是" : "否") + "</td>" +
+        "<td>" + (o.hitTimeDiscount ? "是" : "否") + "</td>" +
+        "<td>" + (o.hasExtraDiscount ? "是" : "否") + "</td>" +
+        "</tr>";
+    }
+
+    tableHtml += "</table>";
+    document.getElementById("orderTable").innerHTML = tableHtml;
+  }
+  renderDashboard();
+</script>
+
+</body>
+</html>
